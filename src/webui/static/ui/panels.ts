@@ -751,7 +751,9 @@ function updateButtonStates(printerState: string): void {
   // series) expose no TCP/G-code passthrough, so disable the button while printing
   // OR when the active printer explicitly reports G-code commands unavailable.
   const gcodeUnavailable = state.printerFeatures?.gcodeCommands?.available === false;
-  if (homeAxesBtn) homeAxesBtn.disabled = isPrintingActive || gcodeUnavailable;
+  // The Creator 5 homes through the printer's Moonraker, not raw G-code.
+  const canHome = isCreator5Series || !gcodeUnavailable;
+  if (homeAxesBtn) homeAxesBtn.disabled = isPrintingActive || !canHome;
   const clearStatusBtn = $('btn-clear-status') as HTMLButtonElement | null;
   if (clearStatusBtn) {
     clearStatusBtn.disabled = isPrintingActive;
@@ -760,9 +762,9 @@ function updateButtonStates(printerState: string): void {
   if (homeAxesBtn) {
     homeAxesBtn.title = isPrintingActive
       ? 'Not available during a job'
-      : gcodeUnavailable
-        ? 'The Creator 5 firmware has no home command over the network'
-        : '';
+      : canHome
+        ? ''
+        : 'This printer has no home command over the network';
   }
   if (uploadJobBtn) {
     uploadJobBtn.title = uploadJobBtn.disabled

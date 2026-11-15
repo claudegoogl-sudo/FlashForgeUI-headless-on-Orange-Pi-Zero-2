@@ -128,7 +128,7 @@ const PANELS: WebUIPanelTemplate[] = [
     html: `
       <div class="panel panel-move" id="move-panel">
         <h2 class="panel-header">Move</h2>
-        <p class="move-note" id="move-note">Move controls are not available on the Creator 5. Its firmware has no move command over the network, so the pad stays disabled. Use the touchscreen on the printer.</p>
+        <p class="move-note" id="move-note">Moves only work while the printer is idle. Home first; the printer refuses a move on an axis that is not homed.</p>
         <div class="jog">
           <div class="jog-xy" role="group" aria-label="Move X and Y">
             <span></span><button class="control-btn jog-btn" type="button" data-jog="y+" aria-label="Move Y plus" disabled><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M12 6l-6 8h12z"/></svg></button><span></span>
@@ -138,10 +138,10 @@ const PANELS: WebUIPanelTemplate[] = [
           <div class="jog-z" role="group" aria-label="Move Z"><button class="control-btn jog-btn" type="button" data-jog="z+" aria-label="Move Z up" disabled><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M12 6l-6 8h12z"/></svg></button><button class="control-btn jog-btn" type="button" data-jog="z-" aria-label="Move Z down" disabled><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M12 18l6-8H6z"/></svg></button></div>
         </div>
         <div class="jog-steps" role="group" aria-label="Step size">
-          <button class="control-btn" type="button" disabled>0.1 mm</button>
-          <button class="control-btn" type="button" disabled aria-pressed="true">1 mm</button>
-          <button class="control-btn" type="button" disabled>10 mm</button>
-          <button class="control-btn" type="button" disabled>50 mm</button>
+          <button class="control-btn" type="button" data-jog-step="0.1" aria-pressed="false">0.1 mm</button>
+          <button class="control-btn" type="button" data-jog-step="1" aria-pressed="true">1 mm</button>
+          <button class="control-btn" type="button" data-jog-step="10" aria-pressed="false">10 mm</button>
+          <button class="control-btn" type="button" data-jog-step="50" aria-pressed="false">50 mm</button>
         </div>
       </div>
     `,

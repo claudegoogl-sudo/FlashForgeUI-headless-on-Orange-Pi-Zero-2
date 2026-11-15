@@ -37,6 +37,15 @@ import { AD5XBackend } from './AD5XBackend';
 
 /** `printerCtl_cmd` value meaning "leave this setting unchanged". */
 const PRINTER_CTL_NO_CHANGE = -200;
+/** Moonraker on the printer (enabled by the patched firmware package). */
+const MOONRAKER_PORT = 7125;
+const HOME_TIMEOUT_MS = 180_000;
+const JOG_TIMEOUT_MS = 30_000;
+/** Largest single jog, mm. Feed rates in mm/min; Z is slow on purpose. */
+export const JOG_MAX_MM = 50;
+const JOG_FEED_XY = 6000;
+const JOG_FEED_Z = 600;
+export type JogAxis = 'x' | 'y' | 'z';
 /** Print speed override range offered by the WebUI (percent). */
 export const PRINT_SPEED_MIN = 50;
 export const PRINT_SPEED_MAX = 200;
@@ -181,6 +190,68 @@ export class Creator5Backend extends AD5XBackend {
         timestamp: new Date(),
       };
     }
+  }
+
+  /**
+   * Run G-code on the printer's own Klipper through Moonraker (port 7125).
+   *
+   * The stock HTTP API has no move or home command, so movement goes to Moonraker,
+   * which the community-patched start script enables on the printer. Moonraker
+   * answers only after the script has finished, so homing takes a while.
+   */
+  private async runMoonrakerScript(script: string, timeoutMs: number): Promise<CommandResult> {
+    try {
+      const response = await fetch(
+        `http://${this.ipAddress}:${MOONRAKER_PORT}/printer/gcode/script`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ script }),
+          signal: AbortSignal.timeout(timeoutMs),
+        }
+      );
+      if (response.ok) {
+        return { success: true, timestamp: new Date() };
+      }
+      const body = (await response.json().catch(() => null)) as {
+        error?: { message?: string };
+      } | null;
+      return {
+        success: false,
+        error: body?.error?.message ?? `Moonraker returned HTTP ${response.status}`,
+        timestamp: new Date(),
+      };
+    } catch (error) {
+      return {
+        success: false,
+        error: `Moonraker is not reachable on the printer: ${error instanceof Error ? error.message : String(error)}`,
+        timestamp: new Date(),
+      };
+    }
+  }
+
+  /** Home all axes (`G28`). */
+  public async homeAxes(): Promise<CommandResult> {
+    return this.runMoonrakerScript('G28', HOME_TIMEOUT_MS);
+  }
+
+  /** Move one axis by a relative distance in mm. Klipper refuses it if the axis is not homed. */
+  public async jog(axis: JogAxis, distanceMm: number): Promise<CommandResult> {
+    if (!Number.isFinite(distanceMm) || Math.abs(distanceMm) > JOG_MAX_MM || distanceMm === 0) {
+      return {
+        success: false,
+        error: `Distance must be a non-zero number up to ${JOG_MAX_MM} mm`,
+        timestamp: new Date(),
+      };
+    }
+    const feed = axis === 'z' ? JOG_FEED_Z : JOG_FEED_XY;
+    const result = await this.runMoonrakerScript(
+      `G91\nG1 ${axis.toUpperCase()}${distanceMm} F${feed}`,
+      JOG_TIMEOUT_MS
+    );
+    // A failed move leaves Klipper in relative mode, so always switch back.
+    await this.runMoonrakerScript('G90', JOG_TIMEOUT_MS);
+    return result;
   }
 
   /**

@@ -44,6 +44,7 @@ import {
 import { setupFileLibraryHandlers } from './features/file-library.js';
 import { setupGcodeViewer } from './features/gcode-viewer.js';
 import { setupLightTimer } from './features/light-timer.js';
+import { setupJog } from './features/jog.js';
 import { setupPrintSpeed } from './features/print-speed.js';
 import { refreshFileManagerButton, setupFileManager } from './features/file-manager.js';
 import { refreshIfsStationCard, setupIfsStationCard } from './features/ifs-station.js';
@@ -520,6 +521,7 @@ async function initialize(): Promise<void> {
   setupGcodeViewer();
   setupLightTimer();
   setupPrintSpeed();
+  setupJog();
   setupSpoolmanHandlers();
   setupIfsStationCard();
   setupFileManager();

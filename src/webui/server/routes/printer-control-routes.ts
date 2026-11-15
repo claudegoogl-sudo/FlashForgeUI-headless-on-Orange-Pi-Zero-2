@@ -22,12 +22,36 @@ interface JobControlRoute {
   readonly successMessage: string;
 }
 
+const MOTION_BLOCKED_STATES = ['printing', 'paused', 'pausing', 'calibrating', 'heating', 'busy'];
+
+/** Why axes must not be moved right now, or undefined when the printer is idle. */
+async function motionBlockedReason(
+  deps: RouteDependencies,
+  contextId: string
+): Promise<string | undefined> {
+  const statusResult = await deps.backendManager.getPrinterStatus(contextId);
+  const printerState = statusResult.success
+    ? statusResult.status?.printerState?.toLowerCase()
+    : undefined;
+  if (printerState && MOTION_BLOCKED_STATES.includes(printerState)) {
+    return 'Axes can only be moved while the printer is idle';
+  }
+  return undefined;
+}
+
 export function registerPrinterControlRoutes(router: Router, deps: RouteDependencies): void {
   const controlRoutes: readonly JobControlRoute[] = [
     {
       path: '/printer/control/home',
-      executor: async (contextId) => deps.backendManager.executeGCodeCommand(contextId, '~G28'),
-      successMessage: 'Homing axes...',
+      executor: async (contextId) => {
+        const blocked = await motionBlockedReason(deps, contextId);
+        if (blocked) return { success: false, error: blocked };
+        const backend = deps.backendManager.getBackendForContext(contextId);
+        return backend instanceof Creator5Backend
+          ? backend.homeAxes()
+          : deps.backendManager.executeGCodeCommand(contextId, '~G28');
+      },
+      successMessage: 'Axes homed',
     },
     {
       path: '/printer/control/pause',
@@ -134,6 +158,55 @@ export function registerPrinterControlRoutes(router: Router, deps: RouteDependen
       const response: StandardAPIResponse = {
         success: result.success,
         message: result.success ? `Print speed set to ${speed} %` : undefined,
+        error: result.error,
+      };
+      return res.status(result.success ? 200 : 502).json(response);
+    } catch (error) {
+      const appError = toAppError(error);
+      return sendErrorResponse<StandardAPIResponse>(res, 500, appError.message);
+    }
+  });
+
+  router.post('/printer/control/move', async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const contextResult = resolveContext(req, deps, {
+        requireBackendReady: true,
+        requireBackendInstance: true,
+      });
+      if (!contextResult.success) {
+        return sendErrorResponse<StandardAPIResponse>(
+          res,
+          contextResult.statusCode,
+          contextResult.error
+        );
+      }
+
+      const backend = contextResult.backend;
+      if (!(backend instanceof Creator5Backend)) {
+        return sendErrorResponse<StandardAPIResponse>(
+          res,
+          400,
+          'Axis movement is only available on the Creator 5 series'
+        );
+      }
+
+      const { axis, distance } = (req.body ?? {}) as { axis?: unknown; distance?: unknown };
+      if ((axis !== 'x' && axis !== 'y' && axis !== 'z') || typeof distance !== 'number') {
+        return sendErrorResponse<StandardAPIResponse>(
+          res,
+          400,
+          'axis must be x, y or z and distance a number of mm'
+        );
+      }
+
+      const blocked = await motionBlockedReason(deps, contextResult.contextId);
+      if (blocked) {
+        return sendErrorResponse<StandardAPIResponse>(res, 409, blocked);
+      }
+
+      const result = await backend.jog(axis, distance);
+      const response: StandardAPIResponse = {
+        success: result.success,
         error: result.error,
       };
       return res.status(result.success ? 200 : 502).json(response);
