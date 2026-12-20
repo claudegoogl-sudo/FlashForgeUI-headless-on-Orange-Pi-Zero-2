@@ -167,6 +167,78 @@
         </div>
       </div>
 
+      <!-- Report failure (features/failure-report.ts) -->
+      <div id="report-modal" class="modal report-modal hidden" role="dialog" aria-modal="true" aria-labelledby="report-title">
+        <div class="modal-content report-content">
+          <div class="modal-header">
+            <div class="report-heading">
+              <h2 id="report-title">Report failure</h2>
+              <p id="report-job" class="report-job"></p>
+            </div>
+            <button id="report-close" class="close-btn" type="button" aria-label="Close">&times;</button>
+          </div>
+          <form id="report-form" class="modal-body report-body" novalidate>
+            <fieldset class="report-what">
+              <legend>What went wrong</legend>
+              <div class="report-chips">
+                <button type="button" class="control-btn report-chip" data-category="detached" aria-pressed="false">Detached</button>
+                <button type="button" class="control-btn report-chip" data-category="spaghetti" aria-pressed="false">Spaghetti</button>
+                <button type="button" class="control-btn report-chip" data-category="stringing" aria-pressed="false">Stringing</button>
+                <button type="button" class="control-btn report-chip" data-category="under-extrusion" aria-pressed="false">Under-extrusion</button>
+                <button type="button" class="control-btn report-chip" data-category="layer-shift" aria-pressed="false">Layer shift</button>
+                <button type="button" class="control-btn report-chip" data-category="tower-fell" aria-pressed="false">Tower fell</button>
+                <button type="button" class="control-btn report-chip" data-category="other" aria-pressed="false">Other</button>
+              </div>
+            </fieldset>
+            <section class="report-frames" aria-labelledby="report-frames-title">
+              <h3 id="report-frames-title" class="report-label">When did it start?</h3>
+              <div class="report-stage" id="report-stage" data-loading="false">
+                <img id="report-frame-img" alt="">
+                <p id="report-frame-empty" class="report-frame-empty" hidden>No photos were taken during this print.</p>
+              </div>
+              <dl class="report-readout" id="report-readout">
+                <div><dt>Time</dt><dd id="report-r-time">--</dd></div>
+                <div><dt>Layer</dt><dd id="report-r-layer">--</dd></div>
+                <div><dt>Z</dt><dd id="report-r-z">--</dd></div>
+                <div><dt>Photo</dt><dd id="report-r-kind">--</dd></div>
+              </dl>
+              <div class="report-scrub" id="report-scrub">
+                <button type="button" id="report-prev" class="control-btn report-step" aria-label="Previous photo"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
+                <div class="report-track">
+                  <span class="report-scores-label" id="report-scores-label" hidden>Detector score</span>
+                  <svg id="report-scores" class="report-scores" viewBox="0 0 1000 20" preserveAspectRatio="none" aria-hidden="true" hidden><path d=""/></svg>
+                  <input id="report-slider" class="report-slider" type="range" min="0" max="0" value="0" step="1" aria-label="Photo">
+                </div>
+                <button type="button" id="report-next" class="control-btn report-step" aria-label="Next photo"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+              </div>
+              <label class="checkbox-label report-started"><input type="checkbox" id="report-started"> It started around this photo</label>
+            </section>
+            <div class="report-notes">
+              <label for="report-text" class="report-label">What you see <span class="report-optional">(optional)</span></label>
+              <textarea id="report-text" rows="3" maxlength="2000" placeholder="For example: the left part came off the plate at the brim"></textarea>
+            </div>
+            <fieldset class="report-action" id="report-action">
+              <legend>The print</legend>
+              <div class="report-seg">
+                <label><input type="radio" name="report-action" value="none" checked><span id="report-action-none">Keep printing</span></label>
+                <label id="report-action-pause-wrap"><input type="radio" name="report-action" value="pause"><span>Pause</span></label>
+                <label class="report-seg-danger"><input type="radio" name="report-action" value="cancel"><span>Cancel print</span></label>
+              </div>
+            </fieldset>
+          </form>
+          <div class="modal-footer report-footer" id="report-footer">
+            <p id="report-status" class="report-status" role="alert"></p>
+            <button id="report-cancel" class="secondary-btn" type="button">Close</button>
+            <button id="report-submit" class="primary-btn" type="submit" form="report-form">Save report</button>
+          </div>
+          <div class="report-done" id="report-done" hidden>
+            <p class="report-done-title" id="report-done-title" tabindex="-1">Saved</p>
+            <p id="report-done-text"></p>
+            <button id="report-done-btn" class="primary-btn" type="button">Done</button>
+          </div>
+        </div>
+      </div>
+
       <!-- Settings Modal -->
       <div id="settings-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title">
         <div class="modal-content large">
@@ -204,6 +276,14 @@
                 <button id="apply-webui-theme-btn" class="primary-btn" type="button">Apply colors</button>
                 <button id="reset-webui-theme-btn" class="secondary-btn" type="button">Reset colors</button>
               </div>
+            </section>
+            <section class="settings-section" id="alert-settings-section">
+              <h3>Failure alerts</h3>
+              <p class="help-text">A detector on the home PC watches the camera photos during a print and shows an alert on the Print screen. By default it only warns.</p>
+              <label class="checkbox-label"><input type="checkbox" id="alert-autopause"> Pause automatically when a failure is detected</label>
+              <label class="alert-autopause-min" for="alert-autopause-min">Pause when nobody answers within
+                <input type="number" id="alert-autopause-min" min="1" max="60" step="1" value="10" inputmode="numeric"> min</label>
+              <p class="help-text" id="alert-settings-status" role="status">The server never cancels a print on its own.</p>
             </section>
             <section class="settings-section" id="ssh-settings-section">
               <h3>SSH for this printer</h3>

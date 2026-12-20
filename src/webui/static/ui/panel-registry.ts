@@ -65,6 +65,32 @@ const PANELS: WebUIPanelTemplate[] = [
     `,
   },
   {
+    id: 'print-alert',
+    slot: 'print-rail',
+    html: `
+      <section class="panel panel-alert" id="print-alert-panel" data-level="warning" aria-labelledby="print-alert-level" hidden>
+        <h2 class="alert-head">
+          <span class="state-dot" aria-hidden="true"></span>
+          <span id="print-alert-level">Possible failure</span>
+          <span id="print-alert-source" class="alert-source"></span>
+        </h2>
+        <div class="alert-body">
+          <button id="print-alert-frame" class="alert-frame" type="button" aria-label="Look at this photo in Report failure" hidden><img alt=""></button>
+          <div class="alert-copy">
+            <p id="print-alert-text" class="alert-text"></p>
+            <p id="print-alert-recommend" class="alert-recommend"></p>
+            <p id="print-alert-countdown" class="alert-countdown" hidden></p>
+          </div>
+        </div>
+        <div class="alert-acts">
+          <button id="print-alert-pause" class="control-btn" type="button">Pause</button>
+          <button id="print-alert-ok" class="control-btn" type="button">Looks fine</button>
+          <button id="print-alert-cancel" class="control-btn danger" type="button">Cancel print</button>
+        </div>
+      </section>
+    `,
+  },
+  {
     id: 'tool-strip',
     slot: 'print-rail',
     html: `
@@ -80,7 +106,10 @@ const PANELS: WebUIPanelTemplate[] = [
     html: `
       <div class="panel panel-job" id="job-progress-panel">
         <h2 class="visually-hidden">Job</h2>
-        <p class="job-name"><span class="visually-hidden">Current job: </span><span id="current-job">No active job</span></p>
+        <div class="job-head">
+          <p class="job-name"><span class="visually-hidden">Current job: </span><span id="current-job">No active job</span></p>
+          <button id="btn-report-failure" class="report-btn" type="button" hidden><svg class="ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 22V4a1 1 0 0 1 .4-.8A6 6 0 0 1 8 2c3 0 5 2 7.33 2q2 0 3.67-.8a1 1 0 0 1 1.4.9v9.5a1 1 0 0 1-.4.8A6 6 0 0 1 16 16c-3 0-5-2-8-2a6 6 0 0 0-4 1.53"/></svg><span id="report-btn-label">Report failure</span></button>
+        </div>
         <div class="progress-top">
           <span id="progress-percentage" class="progress-number">0%</span>
           <p class="progress-meta">
