@@ -262,7 +262,8 @@ export function registerFailureReportRoutes(
       const b = body(req);
       if (typeof b.captureId !== 'string') throw new BadRequest('captureId is required');
       const score = nullableNumber(b.score, 'score');
-      if (score !== null && (score < 0 || score > 1)) throw new BadRequest('score must be 0..1');
+      // Alert scores are the detector's own scale (Obico EWMA, can exceed 1); frame scores are 0..1.
+      if (score !== null && score < 0) throw new BadRequest('score must be 0 or more');
       const alert = await service.addAlert({
         captureId: b.captureId,
         source: requireOneOf(b.source, SOURCES, 'source'),

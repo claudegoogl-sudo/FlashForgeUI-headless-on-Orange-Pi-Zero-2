@@ -181,7 +181,7 @@ describe('failure-report-routes', () => {
         source: 'detector',
         level: 'warning',
         seq: 1,
-        score: 0.42,
+        score: 1.36,
         text: 'possible spaghetti',
       })
     ).json()) as Json;
