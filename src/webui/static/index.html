@@ -193,7 +193,7 @@
             <section class="report-frames" aria-labelledby="report-frames-title">
               <h3 id="report-frames-title" class="report-label">When did it start?</h3>
               <div class="report-stage" id="report-stage" data-loading="false">
-                <img id="report-frame-img" alt="">
+                <img id="report-frame-img" alt="" width="640" height="480">
                 <p id="report-frame-empty" class="report-frame-empty" hidden>No photos were taken during this print.</p>
               </div>
               <dl class="report-readout" id="report-readout">
@@ -215,7 +215,7 @@
             </section>
             <div class="report-notes">
               <label for="report-text" class="report-label">What you see <span class="report-optional">(optional)</span></label>
-              <textarea id="report-text" rows="3" maxlength="2000" placeholder="For example: the left part came off the plate at the brim"></textarea>
+              <textarea id="report-text" name="report-text" rows="3" maxlength="2000" autocomplete="off" placeholder="For example: the left part came off the plate at the brim…"></textarea>
             </div>
             <fieldset class="report-action" id="report-action">
               <legend>The print</legend>
@@ -282,7 +282,7 @@
               <p class="help-text">A detector on the home PC watches the camera photos during a print and shows an alert on the Print screen. By default it only warns.</p>
               <label class="checkbox-label"><input type="checkbox" id="alert-autopause"> Pause automatically when a failure is detected</label>
               <label class="alert-autopause-min" for="alert-autopause-min">Pause when nobody answers within
-                <input type="number" id="alert-autopause-min" min="1" max="60" step="1" value="10" inputmode="numeric"> min</label>
+                <input type="number" id="alert-autopause-min" name="alert-autopause-min" min="1" max="60" step="1" value="10" inputmode="numeric"> min</label>
               <p class="help-text" id="alert-settings-status" role="status">The server never cancels a print on its own.</p>
             </section>
             <section class="settings-section" id="ssh-settings-section">

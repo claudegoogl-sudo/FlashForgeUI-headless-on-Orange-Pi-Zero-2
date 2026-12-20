@@ -75,8 +75,8 @@ const PANELS: WebUIPanelTemplate[] = [
           <span id="print-alert-source" class="alert-source"></span>
         </h2>
         <div class="alert-body">
-          <button id="print-alert-frame" class="alert-frame" type="button" aria-label="Look at this photo in Report failure" hidden><img alt=""></button>
-          <div class="alert-copy">
+          <button id="print-alert-frame" class="alert-frame" type="button" aria-label="Look at this photo in Report failure" hidden><img alt="" width="112" height="84"></button>
+          <div class="alert-copy" aria-live="polite">
             <p id="print-alert-text" class="alert-text"></p>
             <p id="print-alert-recommend" class="alert-recommend"></p>
             <p id="print-alert-countdown" class="alert-countdown" hidden></p>

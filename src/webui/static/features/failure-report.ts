@@ -132,7 +132,10 @@ function showFrame(next: number): void {
     if (el) el.textContent = text;
   };
   set('report-r-time', formatClock(frame.t));
-  set('report-r-layer', frame.layer === null ? '--' : `${frame.layer} / ${frame.totalLayers ?? '--'}`);
+  set(
+    'report-r-layer',
+    frame.layer === null ? '--' : `${frame.layer} / ${frame.totalLayers ?? '--'}`
+  );
   set('report-r-z', frame.z === null ? '--' : `${frame.z.toFixed(2)} mm`);
   set('report-r-kind', frameKindLabel(frame.kind));
   ($('report-prev') as HTMLButtonElement | null)?.toggleAttribute('disabled', index === 0);
@@ -213,7 +216,9 @@ function resetForm(): void {
   if (text) text.value = '';
   const started = $('report-started') as HTMLInputElement | null;
   if (started) started.checked = false;
-  const none = document.querySelector<HTMLInputElement>('input[name="report-action"][value="none"]');
+  const none = document.querySelector<HTMLInputElement>(
+    'input[name="report-action"][value="none"]'
+  );
   if (none) none.checked = true;
   startedTouched = false;
   shownFile = '';
@@ -277,6 +282,30 @@ export async function openReportDialog(seq?: number): Promise<void> {
   renderDialog();
   const wanted = seq === undefined ? -1 : frames.findIndex((f) => f.seq >= seq);
   showFrame(wanted >= 0 ? wanted : frames.length - 1);
+}
+
+function hasEntries(): boolean {
+  const text = ($('report-text') as HTMLTextAreaElement | null)?.value.trim() ?? '';
+  return text !== '' || document.querySelector('.report-chip[aria-pressed="true"]') !== null;
+}
+
+/** Close from Close, the X or Escape: ask first when the report would be lost. */
+async function dismissReportDialog(): Promise<void> {
+  const saved = !$('report-done')?.hasAttribute('hidden');
+  if (
+    !saved &&
+    hasEntries() &&
+    !(await confirmAction({
+      title: 'Discard this report?',
+      message: 'What you entered is not saved.',
+      confirmLabel: 'Discard',
+      cancelLabel: 'Keep editing',
+      danger: true,
+    }))
+  ) {
+    return;
+  }
+  closeReportDialog();
 }
 
 function closeReportDialog(): void {
@@ -379,8 +408,8 @@ export function setupFailureReport(): void {
     }
   });
 
-  $('report-close')?.addEventListener('click', closeReportDialog);
-  $('report-cancel')?.addEventListener('click', closeReportDialog);
+  $('report-close')?.addEventListener('click', () => void dismissReportDialog());
+  $('report-cancel')?.addEventListener('click', () => void dismissReportDialog());
   $('report-done-btn')?.addEventListener('click', closeReportDialog);
   $('report-form')?.addEventListener('submit', (event) => {
     event.preventDefault();
@@ -397,7 +426,7 @@ export function setupFailureReport(): void {
   $('report-prev')?.addEventListener('click', () => onUserScrub(index - 1));
   $('report-next')?.addEventListener('click', () => onUserScrub(index + 1));
   document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && isOpen()) closeReportDialog();
+    if (event.key === 'Escape' && isOpen()) void dismissReportDialog();
   });
 
   onStatusUpdate((status: PrinterStatus) => {

@@ -6059,9 +6059,12 @@ input[type="range"] {
 }
 
 @media (max-width: 768px) {
-  .report-footer .primary-btn,
   .report-footer .secondary-btn {
     flex: 1;
+  }
+
+  .report-footer .primary-btn {
+    flex: 1.7;
   }
 }
 

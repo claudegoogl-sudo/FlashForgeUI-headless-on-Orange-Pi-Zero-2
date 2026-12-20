@@ -25,7 +25,14 @@ describe('newestOpenThread', () => {
   it('shows the c5-print-ops review instead of the detector text', () => {
     const thread = newestOpenThread([
       alert({ alertId: 1, level: 'failure', seq: 40, text: 'spaghetti 0.8' }),
-      alert({ alertId: 2, source: 'c5-print-ops', replyTo: 1, text: 'Tower fell', recommend: 'cancel', seq: 41 }),
+      alert({
+        alertId: 2,
+        source: 'c5-print-ops',
+        replyTo: 1,
+        text: 'Tower fell',
+        recommend: 'cancel',
+        seq: 41,
+      }),
     ]);
     expect(thread?.root.alertId).toBe(1);
     expect(thread?.shown.text).toBe('Tower fell');
