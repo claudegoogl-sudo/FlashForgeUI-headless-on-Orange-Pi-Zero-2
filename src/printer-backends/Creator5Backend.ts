@@ -230,6 +230,24 @@ export class Creator5Backend extends AD5XBackend {
     }
   }
 
+  /** Toolhead Z (mm) from Moonraker, null when Moonraker does not answer in time. */
+  public async getToolheadZ(timeoutMs = 1500): Promise<number | null> {
+    try {
+      const response = await fetch(
+        `http://${this.ipAddress}:${MOONRAKER_PORT}/printer/objects/query?toolhead=position`,
+        { signal: AbortSignal.timeout(timeoutMs) }
+      );
+      if (!response.ok) return null;
+      const body = (await response.json()) as {
+        result?: { status?: { toolhead?: { position?: number[] } } };
+      };
+      const z = body.result?.status?.toolhead?.position?.[2];
+      return typeof z === 'number' && Number.isFinite(z) ? z : null;
+    } catch {
+      return null;
+    }
+  }
+
   /** Home all axes (`G28`). */
   public async homeAxes(): Promise<CommandResult> {
     return this.runMoonrakerScript('G28', HOME_TIMEOUT_MS);
