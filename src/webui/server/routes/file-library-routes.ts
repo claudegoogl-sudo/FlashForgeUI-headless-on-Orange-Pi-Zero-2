@@ -6,7 +6,8 @@
  *                                         | unsynced), syncedAt and lastError from the auto-sync queue
  * - PUT    /files/library/:name           upload (raw request body, ?overwrite=1 to replace)
  * - GET    /files/library/:name/download  download
- * - GET    /files/library/:name/meta      slicer metadata + thumbnail (cached per mtime)
+ * - GET    /files/library/:name/meta      slicer metadata + thumbnail (cached per mtime on disk,
+ *                                         parsed one file at a time)
  * - POST   /files/library/:name/rename    { newName, overwrite? }
  * - DELETE /files/library/:name           delete
  * - POST   /files/library/:name/send      upload to the printer ({ startNow?, leveling? });
@@ -17,6 +18,8 @@
  *                                         started with material matching
  */
 
+import { promises as fsp } from 'node:fs';
+import path from 'node:path';
 import { parseSlicerFile } from '@parallel-7/slicer-meta';
 import type { Response, Router } from 'express';
 import { type AutoSyncService, getAutoSyncService } from '../../../services/AutoSyncService';
@@ -26,6 +29,7 @@ import {
   getFileLibraryService,
 } from '../../../services/FileLibraryService';
 import { toAppError } from '../../../utils/error.utils';
+import { getDataPath } from '../../../utils/setup';
 import type { JobUploadStageResponse } from '../../types/web-api.types';
 import type { AuthenticatedRequest } from '../auth-middleware';
 import { discardStagedUpload, stageExistingFile } from '../upload-staging';
@@ -54,7 +58,18 @@ export interface LibraryFileMeta {
   readonly toolCount: number | null;
 }
 
-const metaCache = new Map<string, { modified: string; meta: LibraryFileMeta }>();
+type MetaCacheEntry = { modified: string; meta: LibraryFileMeta };
+
+const EMPTY_META: LibraryFileMeta = {
+  thumbnail: null,
+  printEta: null,
+  filamentWeightGrams: null,
+  filamentLengthMm: null,
+  filamentType: null,
+  slicer: null,
+  printerModel: null,
+  toolCount: null,
+};
 
 function toDataUrl(image: string | null | undefined): string | null {
   if (!image) return null;
@@ -74,7 +89,7 @@ async function readMeta(filePath: string): Promise<LibraryFileMeta> {
   const slicer = parsed.slicer ?? null;
   const threeMf = parsed.threeMf ?? null;
   const filaments = threeMf?.filaments ?? file?.filaments ?? [];
-  return {
+  const meta: LibraryFileMeta = {
     thumbnail: toDataUrl(threeMf?.plateImage ?? file?.thumbnail ?? null),
     printEta: slicer?.printEta || null,
     filamentWeightGrams: positiveOrNull(file?.filamentUsedG),
@@ -87,6 +102,9 @@ async function readMeta(filePath: string): Promise<LibraryFileMeta> {
     printerModel: threeMf?.printerModelId || file?.printerModel || null,
     toolCount: filaments.length > 0 ? filaments.length : null,
   };
+  // The parsed strings are slices of the whole file text. Copy them so the cache does not keep
+  // every parsed G-code file alive (about 400 MB for the galvopi library).
+  return JSON.parse(JSON.stringify(meta)) as LibraryFileMeta;
 }
 
 function handleError(res: Response, error: unknown): Response {
@@ -104,8 +122,48 @@ export function registerFileLibraryRoutes(
   router: Router,
   deps: RouteDependencies,
   library: FileLibraryService = getFileLibraryService(),
-  autoSync: AutoSyncService = getAutoSyncService()
+  autoSync: AutoSyncService = getAutoSyncService(),
+  metaCachePath: string = path.join(getDataPath(), 'library-meta-cache.json')
 ): void {
+  // parseSlicerFile reads the whole file into memory. The library page asks for the meta of
+  // every file at once, so parses run one at a time and results survive restarts on disk.
+  const metaCache = new Map<string, MetaCacheEntry>();
+  let metaQueue: Promise<unknown> = fsp
+    .readFile(metaCachePath, 'utf8')
+    .then((text) => {
+      for (const [name, entry] of Object.entries(
+        JSON.parse(text) as Record<string, MetaCacheEntry>
+      )) {
+        metaCache.set(name, entry);
+      }
+    })
+    .catch(() => undefined);
+
+  function enqueueMeta<T>(task: () => Promise<T>): Promise<T> {
+    const run = metaQueue.then(task);
+    metaQueue = run.catch(() => undefined);
+    return run;
+  }
+
+  let savePending = false;
+  function saveMetaCache(): void {
+    if (savePending) return;
+    savePending = true;
+    enqueueMeta(async () => {
+      savePending = false;
+      const temporary = `${metaCachePath}.tmp`;
+      await fsp.writeFile(temporary, JSON.stringify(Object.fromEntries(metaCache)));
+      await fsp.rename(temporary, metaCachePath);
+    }).catch((error) => {
+      console.warn('[FileRoutes] Saving the metadata cache failed:', (error as Error).message);
+    });
+  }
+
+  function forgetMeta(...names: string[]): void {
+    for (const name of names) metaCache.delete(name);
+    saveMetaCache();
+  }
+
   router.get('/files/library', async (_req: AuthenticatedRequest, res: Response) => {
     try {
       const listed = await library.list();
@@ -126,7 +184,7 @@ export function registerFileLibraryRoutes(
         overwrite: parseBoolean(req.query.overwrite),
         declaredSize: Number.isFinite(declaredSize) ? declaredSize : undefined,
       });
-      metaCache.delete(file.name);
+      forgetMeta(file.name);
       return res.status(201).json({ success: true, file });
     } catch (error) {
       // Drain the rest of the body so the client sees the error instead of a reset.
@@ -147,30 +205,33 @@ export function registerFileLibraryRoutes(
   router.get('/files/library/:name/meta', async (req: AuthenticatedRequest, res: Response) => {
     try {
       const file = await library.stat(req.params.name as string);
-      const cached = metaCache.get(file.name);
-      if (cached && cached.modified === file.modified) {
-        return res.json({ success: true, meta: cached.meta });
+      const cachedMeta = () => {
+        const cached = metaCache.get(file.name);
+        return cached && cached.modified === file.modified ? cached.meta : null;
+      };
+      const hit = cachedMeta();
+      if (hit) {
+        return res.json({ success: true, meta: hit });
       }
-      let meta: LibraryFileMeta;
-      try {
-        meta = await readMeta(library.resolvePath(file.name));
-      } catch (error) {
-        console.warn(
-          `[FileRoutes] Metadata parse failed for ${file.name}:`,
-          (error as Error).message
-        );
-        meta = {
-          thumbnail: null,
-          printEta: null,
-          filamentWeightGrams: null,
-          filamentLengthMm: null,
-          filamentType: null,
-          slicer: null,
-          printerModel: null,
-          toolCount: null,
-        };
-      }
-      metaCache.set(file.name, { modified: file.modified, meta });
+      const meta = await enqueueMeta(async () => {
+        const queuedHit = cachedMeta();
+        if (queuedHit) {
+          return queuedHit;
+        }
+        let parsed: LibraryFileMeta;
+        try {
+          parsed = await readMeta(library.resolvePath(file.name));
+        } catch (error) {
+          console.warn(
+            `[FileRoutes] Metadata parse failed for ${file.name}:`,
+            (error as Error).message
+          );
+          parsed = EMPTY_META;
+        }
+        metaCache.set(file.name, { modified: file.modified, meta: parsed });
+        saveMetaCache();
+        return parsed;
+      });
       return res.json({ success: true, meta });
     } catch (error) {
       return handleError(res, error);
@@ -186,8 +247,7 @@ export function registerFileLibraryRoutes(
         body.newName as string,
         parseBoolean(body.overwrite)
       );
-      metaCache.delete(oldName);
-      metaCache.delete(file.name);
+      forgetMeta(oldName, file.name);
       return res.json({ success: true, file });
     } catch (error) {
       return handleError(res, error);
@@ -198,7 +258,7 @@ export function registerFileLibraryRoutes(
     try {
       const name = req.params.name as string;
       await library.remove(name);
-      metaCache.delete(name);
+      forgetMeta(name);
       return res.json({ success: true });
     } catch (error) {
       return handleError(res, error);

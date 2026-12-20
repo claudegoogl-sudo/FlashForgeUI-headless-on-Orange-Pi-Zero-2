@@ -6,6 +6,7 @@ import { promises as fsp } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { parseSlicerFile } from '@parallel-7/slicer-meta';
 import express from 'express';
 import { AutoSyncService } from '../../../services/AutoSyncService';
 import { FileLibraryService } from '../../../services/FileLibraryService';
@@ -31,6 +32,7 @@ describe('file-library-routes', () => {
   let printerState: string | undefined;
   let hasMaterialStation: boolean;
   let autoSyncEnabled: boolean;
+  let register: (router: express.Router) => void;
   const startJob = jest.fn<(...args: unknown[]) => Promise<unknown>>();
 
   beforeEach(async () => {
@@ -56,9 +58,11 @@ describe('file-library-routes', () => {
         getContext: jest.fn().mockReturnValue({ id: 'ctx-1' }),
       },
     };
+    register = (router) =>
+      registerFileLibraryRoutes(router, deps as any, library, autoSync, `${dir}.meta.json`);
     server = await startTestServer((app: express.Application) => {
       const router = express.Router();
-      registerFileLibraryRoutes(router, deps as any, library, autoSync);
+      register(router);
       app.use('/api', router);
     });
   });
@@ -67,6 +71,7 @@ describe('file-library-routes', () => {
     await server.close();
     await fsp.rm(dir, { recursive: true, force: true });
     await fsp.rm(`${dir}.sync.json`, { force: true });
+    await fsp.rm(`${dir}.meta.json`, { force: true });
   });
 
   async function upload(name: string, body: string, query = '') {
@@ -151,6 +156,50 @@ describe('file-library-routes', () => {
       filamentType: 'PLA',
       slicer: 'OrcaSlicer 2.3.0',
     });
+  });
+
+  it('parses metadata one file at a time and keeps it on disk across restarts', async () => {
+    const parse = parseSlicerFile as jest.MockedFunction<typeof parseSlicerFile>;
+    const realParse = parse.getMockImplementation() as typeof parseSlicerFile;
+    let inFlight = 0;
+    let maxInFlight = 0;
+    parse.mockClear().mockImplementation(async (filePath) => {
+      inFlight += 1;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      inFlight -= 1;
+      return realParse(filePath);
+    });
+    const names = ['a', 'b', 'c', 'd', 'e'].map((n) => `${n}.gcode`);
+    for (const name of names) await upload(name, 'G28\n');
+    const fetchAllMeta = (baseUrl: string) =>
+      Promise.all(names.map((n) => fetch(`${baseUrl}/api/files/library/${n}/meta`)));
+
+    expect((await fetchAllMeta(server.baseUrl)).map((r) => r.status)).toEqual(names.map(() => 200));
+    expect(parse).toHaveBeenCalledTimes(5);
+    expect(maxInFlight).toBe(1);
+
+    // The cache is written in the background after the responses went out.
+    const cachedNames = async () =>
+      Object.keys(JSON.parse(await fsp.readFile(`${dir}.meta.json`, 'utf8').catch(() => '{}')));
+    for (let i = 0; i < 100 && (await cachedNames()).length < names.length; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+
+    const restarted = await startTestServer((app: express.Application) => {
+      const router = express.Router();
+      register(router);
+      app.use('/api', router);
+    });
+    try {
+      const res = await fetchAllMeta(restarted.baseUrl);
+      const body = (await res[0].json()) as { meta: { slicer: string } };
+      expect(body.meta.slicer).toBe('OrcaSlicer 2.3.0');
+      expect(parse).toHaveBeenCalledTimes(5);
+    } finally {
+      await restarted.close();
+      parse.mockImplementation(realParse);
+    }
   });
 
   it('sends to the printer only when idle, upload-only by default', async () => {
