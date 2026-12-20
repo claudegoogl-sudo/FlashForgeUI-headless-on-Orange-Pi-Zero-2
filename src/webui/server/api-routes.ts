@@ -18,6 +18,7 @@ import { registerCalibrationRoutes } from './routes/calibration-routes';
 import { registerCameraRoutes } from './routes/camera-routes';
 import { registerContextRoutes } from './routes/context-routes';
 import { registerDiscoveryRoutes } from './routes/discovery-routes';
+import { registerFailureReportRoutes } from './routes/failure-report-routes';
 import { registerFileLibraryRoutes } from './routes/file-library-routes';
 import { registerFileManagerRoutes } from './routes/file-manager-routes';
 import { registerLightTimerRoutes } from './routes/light-timer-routes';
@@ -77,6 +78,7 @@ export function createAPIRoutes(deps: RouteDependencies = buildRouteDependencies
   registerFileLibraryRoutes(router, deps);
   registerGcodeViewRoutes(router);
   registerLightTimerRoutes(router);
+  registerFailureReportRoutes(router);
   registerCameraRoutes(router, deps);
   registerContextRoutes(router, deps);
   registerThemeRoutes(router, deps);

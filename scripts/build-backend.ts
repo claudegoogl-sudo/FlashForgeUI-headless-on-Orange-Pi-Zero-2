@@ -1,3 +1,4 @@
+import { execSync } from 'child_process';
 import { type BuildOptions, build, context } from 'esbuild';
 import * as fs from 'fs/promises';
 import * as path from 'path';
@@ -5,6 +6,19 @@ import * as path from 'path';
 const DIST_DIR = path.join(process.cwd(), 'dist');
 const OUTFILE = path.join(DIST_DIR, 'index.js');
 const WATCH_FLAG = '--watch';
+
+/** Commit of the build, recorded in failure report manifests ("-dirty" with local changes). */
+function gitCommit(): string {
+  try {
+    const sha = execSync('git rev-parse --short HEAD', { encoding: 'utf8' }).trim();
+    const dirty = execSync('git status --porcelain --untracked-files=no', {
+      encoding: 'utf8',
+    }).trim();
+    return dirty ? `${sha}-dirty` : sha;
+  } catch {
+    return 'unknown';
+  }
+}
 
 const buildOptions: BuildOptions = {
   entryPoints: ['src/index.ts'],
@@ -21,6 +35,7 @@ const buildOptions: BuildOptions = {
   target: ['node20'],
   treeShaking: false,
   tsconfig: 'tsconfig.json',
+  define: { __FFUI_COMMIT__: JSON.stringify(gitCommit()) },
 };
 
 async function ensureDistDirectory(): Promise<void> {

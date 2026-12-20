@@ -28,6 +28,7 @@ import { getMultiContextPollingCoordinator } from './services/MultiContextPollin
 import { getMultiContextPrintStateMonitor } from './services/MultiContextPrintStateMonitor';
 import { getMultiContextSpoolmanTracker } from './services/MultiContextSpoolmanTracker';
 import { getMultiContextTemperatureMonitor } from './services/MultiContextTemperatureMonitor';
+import { getPrintCaptureService } from './services/PrintCaptureService';
 import { getSavedPrinterService } from './services/SavedPrinterService';
 import { initializeSpoolmanIntegrationService } from './services/SpoolmanIntegrationService';
 import { getThumbnailCacheService } from './services/ThumbnailCacheService';
@@ -404,6 +405,7 @@ async function shutdown(): Promise<void> {
 
     getLightTimerService().stop();
     getAutoSyncService().stop();
+    getPrintCaptureService().stop();
 
     // Step 5: Stop WebUI (with timeout and force-close fallback)
     console.log('[Shutdown] Step 5/5: Stopping WebUI...');
@@ -483,6 +485,10 @@ async function main(): Promise<void> {
     discordService.initialize();
     console.log('[Init] Discord notification service initialized');
 
+    // 8b. Print capture and failure reports (frames are captured for every watched context)
+    await getPrintCaptureService().start();
+    console.log('[Init] Print capture service initialized');
+
     // 9. Initialize Spoolman usage tracking
     const multiContextSpoolmanTracker = getMultiContextSpoolmanTracker();
     multiContextSpoolmanTracker.initialize();
@@ -555,6 +561,7 @@ async function main(): Promise<void> {
         discordService.attachContextMonitors(contextId, stateMonitor, contextTemperatureMonitor);
         console.log(`[Events] Registered Discord notifications for context ${contextId}`);
         void reconcileCameraStream(contextId);
+        getPrintCaptureService().watchContext(contextId);
         console.log(`[Events] All services initialized for context ${contextId}`);
       } catch (error) {
         console.error(`[Events] Failed to initialize services for context ${contextId}:`, error);
@@ -592,6 +599,7 @@ async function main(): Promise<void> {
 
     contextManager.on('context-removed', (event: { contextId: string }) => {
       void go2rtcService.removeStream(event.contextId);
+      getPrintCaptureService().unwatchContext(event.contextId);
     });
     console.log('[Events] Context-removed hook configured');
 
