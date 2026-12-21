@@ -41,7 +41,7 @@ interface AlertSettings {
 const POLL_MS = 10_000;
 const LEVEL_WORDS = { watch: 'Watch', warning: 'Possible problem', failure: 'Likely failure' };
 const RECOMMEND_WORDS = {
-  none: 'Recommendation: keep printing and watch.',
+  none: 'Recommendation: keep watching.',
   pause: 'Recommendation: pause.',
   cancel: 'Recommendation: cancel the print.',
 };

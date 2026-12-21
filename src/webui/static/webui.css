@@ -5665,7 +5665,7 @@ input[type="range"] {
   border: 1px solid var(--rule-strong);
   border-radius: var(--r-ctl);
   background: transparent;
-  color: var(--pencil);
+  color: var(--ink);
   font-size: var(--t-1);
   font-weight: 600;
   cursor: pointer;
@@ -6081,22 +6081,23 @@ input[type="range"] {
   gap: var(--s2);
 }
 
-.panel-alert[data-level="watch"] {
-  --sig: var(--pencil);
-}
-
 .panel-alert[data-level="failure"] {
   --sig: var(--danger);
 }
 
 .alert-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--s2);
+  gap: var(--s1) var(--s2);
   font-size: var(--t-3);
   font-weight: 650;
   font-stretch: var(--narrow);
   color: var(--sig);
+}
+
+#print-alert-level {
+  white-space: nowrap;
 }
 
 .alert-head .state-dot {
@@ -6180,6 +6181,20 @@ input[type="range"] {
 
 .alert-acts .control-btn.danger {
   flex: 0 0 auto;
+}
+
+@media (max-width: 400px) {
+  .alert-acts .control-btn {
+    padding: 0 var(--s2);
+    white-space: nowrap;
+  }
+}
+
+/* Phone: while an alert shows, the tool strip gives way so the job panel stays above the dock */
+@media (max-width: 899px) {
+  .rail-print:has(.panel-alert:not([hidden])) .panel-tools {
+    display: none;
+  }
 }
 
 /* ---------- Settings: failure alerts ---------- */
