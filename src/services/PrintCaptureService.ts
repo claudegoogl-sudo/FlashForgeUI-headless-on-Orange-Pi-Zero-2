@@ -206,8 +206,10 @@ export function captureDirName(start: Date, jobName: string): string {
   return `${stamp}_${safe}`;
 }
 
+let tempCounter = 0;
+
 async function writeJsonAtomic(file: string, value: unknown): Promise<void> {
-  const temporary = `${file}.${process.pid}.tmp`;
+  const temporary = `${file}.${process.pid}.${++tempCounter}.tmp`;
   await fsp.writeFile(temporary, `${JSON.stringify(value, null, 2)}\n`);
   await fsp.rename(temporary, file);
 }
@@ -506,6 +508,11 @@ export class PrintCaptureService {
       if (!KEEP_STATES.has(state)) {
         await this.closeCapture(capture, state.toLowerCase(), data, true);
         return;
+      }
+      if (!capture.meta.materialStationAtStart && data.materialStation) {
+        // The first polls after a server start can come without the material station.
+        capture.meta.materialStationAtStart = stationSnapshot(data);
+        await writeJsonAtomic(path.join(capture.dir, 'capture.json'), capture.meta);
       }
       if (PAUSE_STATES.has(state)) {
         live.lastPausedAt = now;
@@ -996,7 +1003,8 @@ export class PrintCaptureService {
     if (!data) return null;
     const entry = await this.queueFrame(capture, data, 'event', 0, 'report-opened', true);
     if (!entry) return null;
-    return { ...entry, score: null };
+    const { bytes: _bytes, ...frame } = entry;
+    return { ...frame, score: null };
   }
 
   // -------------------------------------------------------------------------
