@@ -19,6 +19,10 @@ New data dirs: `data/print-captures`, `data/failure-reports`, `data/print-alerts
 Temporary RSS logger (until the first real prints are checked): transient `ffwebui-rsswatch.timer` (root, runs as test)
 -> `~/ffwebui/rss-watch.log` once a minute. Remove: `sudo systemctl stop ffwebui-rsswatch.timer`.
 
+## Redeploy 2026-12-21 01:47 CET (review fixes f88588b, printer ready)
+sha256 `e3252fb7d9a6792a5c51c6095109a4e0c0322b41f645d370ee13716960b445be`, build stamp mxwk02oh, RSS 121 MB after start.
+Rollback target unchanged (`flashforge-webui.pre-failreports.bin`).
+
 ## Rollback
 ```bash
 ssh test@100.69.19.41 'cd ~/ffwebui && cp -p flashforge-webui.pre-failreports.bin flashforge-webui.bin && sudo systemctl restart flashforge-webui'
